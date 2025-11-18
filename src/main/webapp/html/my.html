@@ -1,0 +1,325 @@
+<html>
+    <head>
+        <title>RPG</title>
+        <link href="/css/my.css" rel="stylesheet">
+        <script src=https://code.jquery.com/jquery-3.6.0.min.js></script>
+    </head>
+
+    <body onload="showPlayers(0)">
+        <h1>RPG admin panel</h1>
+
+        <label for="pageCounter">Count per page: </label>
+        <select id="pageCounter" onchange="showPlayers(0)">
+            <option value="3">3</option>
+            <option value="5">5</option>
+            <option value="10">10</option>
+            <option value="20">20</option>
+        </select>
+
+        <table id="players">
+            <tr>
+                <th>#</th>
+                <th>Name</th>
+                <th>Title</th>
+                <th>Race</th>
+                <th>Profession</th>
+                <th>Level</th>
+                <th>Birthday</th>
+                <th>Banned</th>
+                <th>Edit</th>
+                <th>Delete</th>
+            </tr>
+        </table>
+
+        <div id="paging">Pages: </div>
+
+        <hr>
+        <h2>Create new account: </h2>
+        <label for="input_name_new">Name: </label>
+        <input id="input_name_new" type="text" name="name" required size="12" maxlength="12">
+        <br>
+
+        <label for="input_title_new">Title: </label>
+        <input id="input_title_new" type="text" name="title" required size="30" maxlength="30">
+        <br>
+
+        <label for="input_race_new">Race: </label>
+        <select id="input_race_new" name = 'race'>
+            <option value='HUMAN'>HUMAN</option>
+            <option value='DWARF'>DWARF</option>
+            <option value='ELF'>ELF</option>
+            <option value='GIANT'>GIANT</option>
+            <option value='ORC'>ORC</option>
+            <option value='TROLL'>TROLL</option>
+            <option value='HOBBIT'>HOBBIT</option>
+        </select>
+        <br>
+
+        <label for="input_profession_new">Profession: </label>
+        <select id="input_profession_new" name = 'profession'>
+            <option value='WARRIOR'>WARRIOR</option>
+            <option value='ROGUE'>ROGUE</option>
+            <option value='SORCERER'>SORCERER</option>
+            <option value='CLERIC'>CLERIC</option>
+            <option value='PALADIN'>PALADIN</option>
+            <option value='NAZGUL'>NAZGUL</option>
+            <option value='WARLOCK'>WARLOCK</option>
+            <option value='DRUID'>DRUID</option>
+        </select>
+        <br>
+
+        <label for="input_level_new">Level: </label>
+        <input id="input_level_new" type="number" name="level" min="0" max="100">
+        <br>
+
+        <label for="input_birthday_new">Birthday: </label>
+        <input id="input_birthday_new" type="date" name="birthday" min="2000-01-01" max="3000-12-31">
+        <br>
+
+        <label for="input_banned_new">Banned: </label>
+        <select id="input_banned_new" name = 'banned'>
+            <option value='false'>false</option>
+            <option value='true'>true</option>
+        </select>
+        <br>
+
+        <br>
+        <span>
+            <button type="submit" onclick="createAccount()">Save</button>
+        </span>
+
+        <script>
+            function showPlayers(page_number) {
+                $("tr:has(td)").remove();
+
+                let url = "/rest/players?";
+
+                let countPerPage = $("#pageCounter").val();
+                if (countPerPage == null) {
+                    countPerPage = 3;
+                }
+
+                url = url.concat("pageSize=").concat(countPerPage);
+
+                if (page_number == null) {
+                    page_number = 0;
+                }
+
+                url = url.concat("&pageNumber=").concat(page_number);
+
+                $.get(url, function (response) {
+                    $.each(response, function (i, item) {
+                        $('<tr>').html("<td>"
+                            + item.id + "</td><td>"
+                            + item.name + "</td><td>"
+                            + item.title + "</td><td>"
+                            + item.race + "</td><td>"
+                            + item.profession + "</td><td>"
+                            + item.level + "</td><td>"
+                            + new Date(item.birthday).toLocaleDateString() + "</td><td>"
+                            + item.banned + "</td><td>"
+                            + "<button id='button_edit_" + item.id + "' onclick='editAccount(" + item.id + ")'>"
+                            + "<img src='/img/edit.png'>" + "</button>" + "</td><td>"
+                            + "<button id='button_delete_" + item.id + "' onclick='deleteAccount(" + item.id + ")'>"
+                            + "<img src='/img/delete.png'>" + "</button>" + "</td>"
+                        ).appendTo("#players");
+                    });
+                });
+
+                let totalCount = getTotalCount();
+
+                let pagesCount = Math.ceil(totalCount / countPerPage);
+
+                $("button.pgn-btn-styled").remove();
+
+                for (let i = 0; i < pagesCount; i++) {
+                    let buttonTag = "<button>" + (i + 1) + "</button>";
+                    let pageButton = $(buttonTag)
+                        .attr('id', "paging_button_" + i)
+                        .attr('onclick', "showPlayers(" + i + ")")
+                        .addClass('pgn-btn-styled');
+                    $('#paging').append(pageButton);
+                }
+
+                let identifier = "#paging_button_" + page_number;
+                $(identifier).css('color', "red");
+            }
+
+            function getTotalCount() {
+                let url = "/rest/players/count";
+                let defaultResult = 0;
+                $.ajax({
+                    url: url,
+                    async: false,
+                    success: function (result) {
+                        defaultResult = parseInt(result);
+                    }
+                })
+                console.log(defaultResult);
+                return defaultResult;
+            }
+
+            function deleteAccount(id) {
+                let url = "/rest/players/" + id;
+                $.ajax({
+                    url: url,
+                    type: "DELETE",
+                    success: function () {
+                        showPlayers(getCurrentPage())
+                    }
+                });
+            }
+
+            function editAccount(id) {
+                let identifierEdit = "#button_edit_" + id;
+                let identifierDelete = "#button_delete_" + id;
+
+                $(identifierDelete).remove();
+
+                let saveImageTag = "<img src='/img/save.png'>";
+                $(identifierEdit).html(saveImageTag);
+
+                let currentTrElement = $(identifierEdit).parent().parent();
+                let children = currentTrElement.children();
+
+                let tdName = children[1];
+                tdName.innerHTML = "<input id='input_name_" + id + "' type='text' value='" + tdName.innerHTML + "'>";
+
+                let tdTitle = children[2];
+                tdTitle.innerHTML = "<input id='input_title_" + id + "' type='text' value='" + tdTitle.innerHTML + "'>";
+
+                let tdRace = children[3];
+                let raceId = "#select_race_" + id;
+                let raceCurrentValue = tdRace.innerHTML;
+                tdRace.innerHTML = getDropdownRaceHTML(id);
+                $(raceId).val(raceCurrentValue).change();
+
+                let tdProfession = children[4];
+                let professionId = "#select_profession_" + id;
+                let professionCurrentValue = tdProfession.innerHTML;
+                tdProfession.innerHTML = getDropdownProfessionHTML(id);
+                $(professionId).val(professionCurrentValue).change();
+
+                let tdBanned = children[7];
+                let bannedId = "#select_banned_" + id;
+                let bannedCurrentValue = tdBanned.innerHTML;
+                tdBanned.innerHTML = getDropdownBannedHTML(id);
+                $(bannedId).val(bannedCurrentValue).change();
+
+                let propertySaveTag = "saveAccount(" + id + ")";
+                $(identifierEdit).attr('onclick', propertySaveTag);
+            }
+
+            function saveAccount(id) {
+                let valueName = $("#input_name_" + id).val();
+                let valueTitle = $("#input_title_" + id).val();
+                let valueRace = $("#select_race_" + id).val();
+                let valueProfession = $("#select_profession_" + id).val();
+                let valueBanned = $("#select_banned_" + id).val();
+
+                let url = "/rest/players/" + id;
+                $.ajax({
+                    url: url,
+                    type: "POST",
+                    dataType: "json",
+                    contentType: "application/json; charset=utf-8",
+                    async: false,
+                    data: JSON.stringify({"name": valueName,
+                            "title": valueTitle,
+                            "race": valueRace,
+                            "profession": valueProfession,
+                            "banned": valueBanned
+                    }),
+                    success: function () {
+                        showPlayers(getCurrentPage());
+                    }
+                });
+            }
+
+            function createAccount() {
+                let valueName = $("#input_name_new").val();
+                let valueTitle = $("#input_title_new").val();
+                let valueRace = $("#input_race_new").val();
+                let valueProfession = $("#input_profession_new").val();
+                let valueLevel = $("#input_level_new").val();
+                let valueBirthday = $("#input_birthday_new").val();
+                let valueBanned = $("#input_banned_new").val();
+
+                let url = "/rest/players/";
+                $.ajax({
+                    url: url,
+                    type: "POST",
+                    dataType: "json",
+                    contentType: "application/json; charset=utf-8",
+                    async: false,
+                    data: JSON.stringify({"name": valueName,
+                        "title": valueTitle,
+                        "race": valueRace,
+                        "profession": valueProfession,
+                        "level": valueLevel,
+                        "birthday": new Date(valueBirthday).getTime()   ,
+                        "banned": valueBanned
+                    }),
+                    success: function () {
+                        $("#input_name_new").val("");
+                        $("#input_title_new").val("");
+                        $("#select_race_new").val("");
+                        $("#select_profession_new").val("");
+                        $("#select_level_new").val("");
+                        $("#select_birthday_new").val("");
+                        $("#select_banned_new").val("");
+                        showPlayers(getCurrentPage(""));
+                    }
+                });
+            }
+
+            function getDropdownRaceHTML(id) {
+                let raceId = "select_race_" + id;
+                return "<label for='race'></label>"
+                    + "<select id=" + raceId + " name = 'race'>"
+                    + "<option value='HUMAN'>HUMAN</option>"
+                    + "<option value='DWARF'>DWARF</option>"
+                    + "<option value='ELF'>ELF</option>"
+                    + "<option value='GIANT'>GIANT</option>"
+                    + "<option value='ORC'>ORC</option>"
+                    + "<option value='TROLL'>TROLL</option>"
+                    + "<option value='HOBBIT'>HOBBIT</option>"
+                    + "</select>";
+            }
+
+            function getDropdownProfessionHTML(id) {
+                let professionId = "select_profession_" + id;
+                return "<label for='race'></label>"
+                    + "<select id=" + professionId + " name = 'profession'>"
+                    + "<option value='WARRIOR'>WARRIOR</option>"
+                    + "<option value='ROGUE'>ROGUE</option>"
+                    + "<option value='SORCERER'>SORCERER</option>"
+                    + "<option value='CLERIC'>CLERIC</option>"
+                    + "<option value='PALADIN'>PALADIN</option>"
+                    + "<option value='NAZGUL'>NAZGUL</option>"
+                    + "<option value='WARLOCK'>WARLOCK</option>"
+                    + "<option value='DRUID'>DRUID</option>"
+                    + "</select>";
+            }
+
+            function getDropdownBannedHTML(id) {
+                let bannedId = "select_banned_" + id;
+                return "<label for='banned'></label>"
+                    + "<select id=" + bannedId + " name = 'banned'>"
+                    + "<option value='false'>false</option>"
+                    + "<option value='true'>true</option>"
+                    + "</select>";
+            }
+
+            function getCurrentPage() {
+                let currentPage = 1;
+                $('button:parent(div)').each(function () {
+                    if ($(this).css('color') === "red") {
+                        currentPage = $(this).text();
+                    }
+                });
+                return parseInt(currentPage) - 1;
+            }
+        </script>
+    </body>
+</html>
